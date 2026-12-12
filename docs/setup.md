@@ -41,6 +41,21 @@ AGENT_BRIDGE_SECRET="$(openssl rand -base64 32)"
 the bridge — send `-H 'Host: agent.example.com'`. `GET /eve/v1/info` is the whole
 inventory, including a `diagnostics` count that finds files eve silently ignored.
 
+On Vercel, check the immutable agent deployment URL as well as the domain in
+`AGENT_URL`. A deployment can show **Ready** while its function returns HTTP 500
+with `x-vercel-error: INTERNAL_FUNCTION_NOT_READY`. This probe requires no CRM
+session or model call. Set `agent_origin` to the URL being checked.
+
+```sh
+curl --fail --silent --show-error --max-time 30 "$agent_origin/eve/v1/health" |
+  jq -se 'length == 1 and .[0].ok == true and .[0].status == "ready"'
+```
+
+If the probe fails, keep the Vercel request ID and inspect the agent deployment's
+request and initialization logs. Check a fresh build of the same revision before
+promoting it. Once the health probe succeeds, send a signed-in CRM message and
+continue the same conversation to verify the bridge, model and durable runtime.
+
 ## Agent providers
 
 Model-backed sessions use OpenRouter directly through the AI SDK. Search can use

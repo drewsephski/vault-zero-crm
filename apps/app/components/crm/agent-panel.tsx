@@ -78,7 +78,6 @@ import {
 	composerState,
 	eventsOf,
 	loadThread,
-	offlineThread,
 	type Thread as ThreadState,
 } from "@/lib/agent-session";
 import {
@@ -217,7 +216,9 @@ function ThreadWithHistory({
 			scope={scope}
 			conversation={conversation}
 			thread={
-				offline ? offlineThread((archive.data ?? []) as never) : thread.data
+				thread.data?.status === "offline"
+					? { ...thread.data, events: (archive.data ?? []) as never }
+					: thread.data
 			}
 			onNewThread={onNewThread}
 			onBusyChange={onBusyChange}
@@ -272,6 +273,9 @@ function Thread({
 	});
 
 	const busy = agent.status === "submitted" || agent.status === "streaming";
+	const failure =
+		agent.error?.message ??
+		(thread?.status === "offline" ? thread.message : undefined);
 	const working = busy || thread?.status === "working";
 	const messages = toTranscript(agent.data.messages);
 	const question = pendingQuestion(agent.data.messages);
@@ -409,7 +413,7 @@ function Thread({
 				</MessageScroller>
 			</MessageScrollerProvider>
 
-			{agent.error ? <Failure message={agent.error.message} /> : null}
+			{failure ? <Failure message={failure} /> : null}
 
 			{thread?.status === "working" && !busy ? (
 				<p className="border-t px-5 py-2 text-muted-foreground text-xs">

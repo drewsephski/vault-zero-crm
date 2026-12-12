@@ -93,7 +93,7 @@ export function ConversationPicker({
 
 			<StatusIndicator
 				busy={busy}
-				label={busy ? "Working" : "Ready"}
+				label={busy ? "Working" : "Idle"}
 				size="sm"
 			/>
 

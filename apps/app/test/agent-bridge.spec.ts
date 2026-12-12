@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { verifyJwtHmac } from "eve/channels/auth";
+import { ClientError } from "eve/client";
+import { agentBridgeResponse } from "../lib/agent-bridge";
 
 const SECRET = "test-secret-at-least-long-enough-to-be-a-secret";
 
@@ -90,5 +92,48 @@ describe("mintBridgeToken", () => {
 		expect(mintBridgeToken(rep, {}, organizationId)).rejects.toThrow();
 
 		process.env.AGENT_BRIDGE_SECRET = secret;
+	});
+});
+
+describe("agent bridge responses", () => {
+	it("reports a deployment readiness failure to Eve and preserves the support reference", async () => {
+		const response = agentBridgeResponse(
+			new Response("A server error has occurred", {
+				status: 500,
+				headers: {
+					"x-vercel-error": "INTERNAL_FUNCTION_NOT_READY",
+					"x-vercel-id": "request-123",
+				},
+			}),
+		);
+		const error = new ClientError(
+			response.status,
+			await response.text(),
+			response.headers,
+		);
+		expect(error.status).toBe(503);
+		expect(error.message).toContain(
+			"research agent service is temporarily unavailable",
+		);
+		expect(error.headers["x-vercel-id"]).toBe("request-123");
+	});
+
+	it("passes through Eve errors and live streams", async () => {
+		const denied = agentBridgeResponse(
+			Response.json({ error: "Access denied" }, { status: 403 }),
+		);
+		expect(denied.status).toBe(403);
+		expect(await denied.json()).toEqual({ error: "Access denied" });
+		const stream = new ReadableStream<Uint8Array<ArrayBuffer>>();
+		const response = agentBridgeResponse(
+			new Response(stream, {
+				headers: {
+					"content-type": "text/event-stream",
+					"x-eve-stream-tail-index": "7",
+				},
+			}),
+		);
+		expect(response.body).toBe(stream);
+		expect(response.headers.get("x-eve-stream-tail-index")).toBe("7");
 	});
 });

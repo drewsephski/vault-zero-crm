@@ -2,6 +2,7 @@ import { organizationIdForUser } from "@crm/auth";
 import { connection } from "next/server";
 import {
 	AGENT_URL,
+	agentBridgeResponse,
 	bridgeConfigured,
 	mintBridgeToken,
 } from "@/lib/agent-bridge";
@@ -103,21 +104,7 @@ async function handler(request: Request): Promise<Response> {
 		);
 	}
 
-	const responseHeaders = new Headers(upstream.headers);
-	for (const header of [
-		"transfer-encoding",
-		"connection",
-		"content-encoding",
-		"content-length",
-	]) {
-		responseHeaders.delete(header);
-	}
-
-	return new Response(upstream.body, {
-		status: upstream.status,
-		statusText: upstream.statusText,
-		headers: responseHeaders,
-	});
+	return agentBridgeResponse(upstream);
 }
 
 export {

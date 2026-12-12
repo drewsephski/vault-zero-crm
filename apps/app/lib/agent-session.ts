@@ -1,5 +1,5 @@
 import type { MessageStreamEvent, SessionState } from "eve/client";
-import { Client } from "eve/client";
+import { Client, ClientError } from "eve/client";
 
 const ABANDONED_AFTER_MS = 90_000;
 
@@ -24,6 +24,7 @@ export type Thread =
 	  }
 	| {
 			status: "offline";
+			message?: string;
 			events: readonly MessageStreamEvent[];
 	  };
 
@@ -45,12 +46,16 @@ export async function loadThread(
 	} catch (error) {
 		if (signal?.aborted) throw error;
 
-		return { status: "offline", events: [] };
+		return {
+			status: "offline",
+			events: [],
+			message:
+				error instanceof ClientError &&
+				error.headers["content-type"]?.includes("application/json")
+					? error.message
+					: undefined,
+		};
 	}
-}
-
-export function offlineThread(events: readonly MessageStreamEvent[]): Thread {
-	return { status: "offline", events };
 }
 
 export function classify(

@@ -70,3 +70,36 @@ function base64url(input: string | Uint8Array): string {
 		.replace(/\//g, "_")
 		.replace(/=+$/, "");
 }
+
+export function agentBridgeResponse(upstream: Response): Response {
+	if (
+		upstream.status === 500 &&
+		upstream.headers.get("x-vercel-error") === "INTERNAL_FUNCTION_NOT_READY"
+	) {
+		const headers = new Headers({ "cache-control": "no-store" });
+		const requestId = upstream.headers.get("x-vercel-id");
+		if (requestId) headers.set("x-vercel-id", requestId);
+		return Response.json(
+			{
+				error:
+					"The research agent service is temporarily unavailable. Try again later.",
+			},
+			{ status: 503, headers },
+		);
+	}
+	const responseHeaders = new Headers(upstream.headers);
+	for (const header of [
+		"transfer-encoding",
+		"connection",
+		"content-encoding",
+		"content-length",
+	]) {
+		responseHeaders.delete(header);
+	}
+
+	return new Response(upstream.body, {
+		status: upstream.status,
+		statusText: upstream.statusText,
+		headers: responseHeaders,
+	});
+}
